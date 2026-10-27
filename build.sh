@@ -6,6 +6,7 @@ APP="$HOME/Applications/Set.app"; C="$APP/Contents"
 rm -rf "$APP"; mkdir -p "$C/MacOS" "$C/Resources"
 swiftc -O "$HERE/main.swift" -o "$C/MacOS/Set"
 "$C/MacOS/Set" --test
+mkdir -p "$C/Resources/songs"; cp "$HERE"/songs/*.mp3 "$C/Resources/songs/" 2>/dev/null || true  # the two songs Set opens with (not in git)
 T="$(mktemp -d)"; python3 ~/Projects/letter-icons/icon.py S "#ff9f0a" "$T/set" 1024 --bg "#000000" --ink "#ffffff" >/dev/null
 mkdir -p "$T/Set.iconset"
 for s in 16 32 128 256 512; do
