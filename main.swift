@@ -165,7 +165,7 @@ final class Board: NSView {
             centered(rt, NSRect(x: track.maxX - 40, y: pad.midY + 40, width: 80, height: 24), 15, .gray)
         default:
             centered("Hold a key, then use the trackpad:", NSRect(x: pad.minX, y: pad.minY + 30, width: pad.width, height: 30), 20, .white)
-            for (i, s) in ["⌥  slide: crossfade A ↔ B", "⌃  slide: filter (left muffles, right thins)", "⇧  click: play / pause / restart a deck", "⌘  click: sound pads over the mix"].enumerated() {
+            for (i, s) in ["⌥ Option + slide: crossfade A ↔ B", "⌃ Control + slide: filter (left muffles, right thins)", "⇧ Shift + click: play / pause / restart a deck", "⌘ Command + click: sound pads over the mix"].enumerated() {
                 centered(s, NSRect(x: pad.minX, y: pad.minY + 90 + CGFloat(i) * 40, width: pad.width, height: 30), 17, NSColor(white: 0.75, alpha: 1))
             }
             centered("Drop a song on the left or right half to load it on that deck", NSRect(x: pad.minX, y: pad.maxY - 50, width: pad.width, height: 24), 13, .gray)
