@@ -27,4 +27,5 @@ cat > "$C/Info.plist" <<PLIST
   <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST
+~/Projects/letter-icons/glass/apply.sh Set "$APP" keep || true  # layered icon
 echo "$APP"
