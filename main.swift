@@ -7,7 +7,7 @@
 //   keys                 W/S = Deck A tempo, ↑/↓ = Deck B tempo, A = sync A to B, B = sync B to A
 // Drop an audio file on the left or right half of the window to load it on that deck.
 // Finger positions come from MultitouchSupport, a private framework (what BetterTouchTool uses): it can break in a
-// macOS update. Build: ./build.sh → ~/Applications/Set.app (with the two songs in songs/)
+// macOS update. Build: ./build.sh → ~/Applications/Set.app (plus any songs in songs/)
 import AVFoundation
 import Cocoa
 
@@ -106,6 +106,7 @@ final class Deck {
         engine.disconnectNodeOutput(player); wire(b.format)
         if !engine.isRunning { try? engine.start() }
         buffer = b; name = url.deletingPathExtension().lastPathComponent; bpm = 0
+        if !url.path.hasPrefix(Bundle.main.bundlePath), let i = decks.firstIndex(where: { $0 === self }) { UserDefaults.standard.set(url.path, forKey: "deck\(i)") }
         overview = peaks(b, bin: max(1, Int(b.frameLength) / 600)); detail = peaks(b, bin: Deck.detailBin)
         DispatchQueue.global().async { let v = estimateBPM(b); DispatchQueue.main.async { self.bpm = v } }
         if playing { begin() }
@@ -152,8 +153,11 @@ func setupAudio() {
     engine.connect(mixer, to: engine.mainMixerNode, format: nil)
     for d in decks { d.attach(); d.wire(nil) }
     try? engine.start()
-    for (d, name) in zip(decks, ["Space Cadet", "After Party"]) {
-        if let u = Bundle.main.url(forResource: name, withExtension: "mp3", subdirectory: "songs") { d.load(u) }
+    // the last song on each deck, or else whatever is in the app's songs folder (last name first)
+    let bundled = (Bundle.main.urls(forResourcesWithExtension: "mp3", subdirectory: "songs") ?? []).sorted { $0.lastPathComponent > $1.lastPathComponent }
+    for (i, d) in decks.enumerated() {
+        let last = UserDefaults.standard.string(forKey: "deck\(i)").map { URL(fileURLWithPath: $0) }.flatMap { FileManager.default.isReadableFile(atPath: $0.path) ? $0 : nil }
+        if let u = last ?? (bundled.indices.contains(i) ? bundled[i] : nil) { d.load(u) }
     }
     applyMix()
 }
