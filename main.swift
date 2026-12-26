@@ -100,16 +100,26 @@ final class Deck {
     }
     func load(_ url: URL) {
         guard let f = (try? AVAudioFile(forReading: url)) ?? converted(url).flatMap({ try? AVAudioFile(forReading: $0) }),
-              let b = AVAudioPCMBuffer(pcmFormat: f.processingFormat, frameCapacity: AVAudioFrameCount(f.length)), (try? f.read(into: b)) != nil
+              let raw = AVAudioPCMBuffer(pcmFormat: f.processingFormat, frameCapacity: AVAudioFrameCount(f.length)), (try? f.read(into: raw)) != nil, let b = standard(raw)
         else { name = "Couldn't read \(url.lastPathComponent)"; return }
         player.stop(); scheduled = false
-        engine.disconnectNodeOutput(player); wire(b.format)
         if !engine.isRunning { try? engine.start() }
         buffer = b; name = url.deletingPathExtension().lastPathComponent; bpm = 0
         if !url.path.hasPrefix(Bundle.main.bundlePath), let i = decks.firstIndex(where: { $0 === self }) { UserDefaults.standard.set(url.path, forKey: "deck\(i)") }
         overview = peaks(b, bin: max(1, Int(b.frameLength) / 600)); detail = peaks(b, bin: Deck.detailBin)
         DispatchQueue.global().async { let v = estimateBPM(b); DispatchQueue.main.async { self.bpm = v } }
         if playing { begin() }
+    }
+    // Every song becomes 44.1 kHz stereo, so the decks never have to be rewired: that throws on 48 kHz or mono files.
+    static let format = AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 2)!
+    func standard(_ b: AVAudioPCMBuffer) -> AVAudioPCMBuffer? {
+        if b.format == Deck.format { return b }
+        guard b.frameLength > 0, let c = AVAudioConverter(from: b.format, to: Deck.format),
+              let out = AVAudioPCMBuffer(pcmFormat: Deck.format, frameCapacity: AVAudioFrameCount(Double(b.frameLength) * 44100 / b.format.sampleRate) + 4096) else { return nil }
+        if b.format.channelCount == 1 { c.channelMap = [0, 0] }
+        var given = false, err: NSError?
+        c.convert(to: out, error: &err) { _, s in if given { s.pointee = .endOfStream; return nil }; given = true; s.pointee = .haveData; return b }
+        return err == nil && out.frameLength > 0 ? out : nil
     }
     // Downloads are often an MP4 named .mp3, which macOS can't open: ffmpeg (Homebrew) makes a real MP3 in a temp file.
     func converted(_ url: URL) -> URL? {
@@ -151,7 +161,7 @@ var fade: Float = 0.5  // crossfader 0 (all A) ... 1 (all B)
 func setupAudio() {
     engine.attach(mixer)
     engine.connect(mixer, to: engine.mainMixerNode, format: nil)
-    for d in decks { d.attach(); d.wire(nil) }
+    for d in decks { d.attach(); d.wire(Deck.format) }
     try? engine.start()
     // the last song on each deck, or else whatever is in the app's songs folder (last name first)
     let bundled = (Bundle.main.urls(forResourcesWithExtension: "mp3", subdirectory: "songs") ?? []).sorted { $0.lastPathComponent > $1.lastPathComponent }
@@ -419,6 +429,14 @@ if CommandLine.arguments.contains("--test") {  // self-checks, no window
     fade = 0; applyMix(); precondition(decks[1].player.volume == 0)
     decks[0].cut = 0.5; applyMix(); precondition(decks[0].eq.bands[0].bypass)  // the filter is off in the middle
     decks[0].cut = 0; applyMix(); precondition(decks[0].eq.bands[0].filterType == .lowPass)
+    // mono, 48 kHz and 22 kHz songs all load as 44.1 kHz stereo, both ears, same length
+    for (rate, ch) in [(48000.0, 1), (48000, 2), (22050, 1), (44100, 1)] as [(Double, AVAudioChannelCount)] {
+        let q = AVAudioPCMBuffer(pcmFormat: AVAudioFormat(standardFormatWithSampleRate: rate, channels: ch)!, frameCapacity: AVAudioFrameCount(rate))!; q.frameLength = q.frameCapacity
+        for c in 0..<Int(ch) { for i in 0..<Int(rate) { q.floatChannelData![c][i] = Float(sin(Double(i) * 440 * 2 * .pi / rate)) } }
+        let o = decks[0].standard(q)!
+        precondition(o.format == Deck.format && abs(Int(o.frameLength) - 44100) < 100)
+        precondition((10000..<11000).allSatisfy { abs(o.floatChannelData![0][$0] - o.floatChannelData![1][$0]) < 0.01 } && (10000..<11000).contains { abs(o.floatChannelData![1][$0]) > 0.9 })
+    }
     // a 120 BPM click track reads as 120
     let sr = 44100.0, f = AVAudioFormat(standardFormatWithSampleRate: sr, channels: 1)!, n = Int(sr * 40)
     let b = AVAudioPCMBuffer(pcmFormat: f, frameCapacity: AVAudioFrameCount(n))!; b.frameLength = AVAudioFrameCount(n)
