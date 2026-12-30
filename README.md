@@ -2,7 +2,7 @@
 
 # Set
 
-**Alpha:** it's early, so expect rough edges.
+**Alpha:** it works, but it's rough and features may be missing.
 
 A DJ app where your trackpad is the mixer. Drop a song on each side, hold a key, and move your fingers.
 
