@@ -2,6 +2,8 @@
 
 # Set
 
+**Alpha:** it's early, so expect rough edges.
+
 A DJ app where your trackpad is the mixer. Drop a song on each side, hold a key, and move your fingers.
 
 | Hold | Your fingers control |
