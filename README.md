@@ -15,8 +15,10 @@ A DJ app where your trackpad is the mixer. Drop a song on each side, hold a key,
 
 `W` `S` and `↑` `↓` change the speed of each song. `A` or `B` matches the beat.
 
-```sh
-./build.sh    # makes ~/Applications/Set.app
-```
+**[Download for Mac](https://github.com/zacfink/apps/releases/latest/download/Set.zip)** (Apple silicon or Intel, macOS 13 or later)
+
+Drag it to Applications and open it. The first time, macOS blocks it: go to **System Settings › Privacy & Security** and press **Open Anyway**.
+
+Or build it yourself with `./build.sh`.
 
 It uses a private Apple framework, so a macOS update could break it.
